@@ -49,7 +49,7 @@
       color: var(--muted);
       margin-bottom: 6px;
     }
-    input[type="text"], input[type="password"], select {
+    input[type="text"], input[type="password"], input[type="url"], select {
       width: 100%;
       padding: 12px 14px;
       font-size: 1rem;
@@ -105,6 +105,16 @@
     }
     .status.ok { color: var(--ok); }
     .status.err { color: var(--err); }
+    .open-btn {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--ok);
+      color: #08130b;
+      font-weight: 700;
+      text-decoration: none;
+    }
     details summary {
       cursor: pointer;
       color: var(--muted);
@@ -150,14 +160,15 @@
 
       <button id="createBtn" type="button">Create PDF</button>
       <div id="status" class="status"></div>
+      <div id="resultLink"></div>
     </div>
 
     <div class="card">
       <details id="settingsDetails">
-        <summary>GitHub Settings (Saved on this iPhone)</summary>
+        <summary>GitHub &amp; Drive Settings (Saved on this iPhone)</summary>
         <div style="margin-top: 12px;">
           <label for="ghOwner">GitHub Owner</label>
-          <input id="ghOwner" type="text" placeholder="your-username" autocapitalize="none" />
+          <input id="ghOwner" type="text" placeholder="erstwint-eng" autocapitalize="none" />
         </div>
         <div style="margin-top: 10px;">
           <label for="ghRepo">Repository Name</label>
@@ -166,6 +177,10 @@
         <div style="margin-top: 10px;">
           <label for="ghWorkflow">Workflow File</label>
           <input id="ghWorkflow" type="text" value="build_lookbook.yml" autocapitalize="none" />
+        </div>
+        <div style="margin-top: 10px;">
+          <label for="driveUrl">Google Drive PDF or Folder Link</label>
+          <input id="driveUrl" type="url" placeholder="https://drive.google.com/..." autocapitalize="none" />
         </div>
         <div style="margin-top: 10px;">
           <label for="ghPat">Fine-Grained PAT (Actions: Read &amp; write)</label>
@@ -188,9 +203,11 @@
       currency: document.getElementById("currency"),
       createBtn: document.getElementById("createBtn"),
       status: document.getElementById("status"),
+      resultLink: document.getElementById("resultLink"),
       ghOwner: document.getElementById("ghOwner"),
       ghRepo: document.getElementById("ghRepo"),
       ghWorkflow: document.getElementById("ghWorkflow"),
+      driveUrl: document.getElementById("driveUrl"),
       ghPat: document.getElementById("ghPat"),
       saveCfgBtn: document.getElementById("saveCfgBtn"),
       clearPatBtn: document.getElementById("clearPatBtn"),
@@ -214,6 +231,7 @@
         owner: els.ghOwner.value.trim(),
         repo: els.ghRepo.value.trim(),
         workflow: els.ghWorkflow.value.trim() || "build_lookbook.yml",
+        driveUrl: els.driveUrl.value.trim(),
         pat: els.ghPat.value.trim()
       };
     }
@@ -222,6 +240,7 @@
     if (initialCfg.owner) els.ghOwner.value = initialCfg.owner;
     if (initialCfg.repo) els.ghRepo.value = initialCfg.repo;
     if (initialCfg.workflow) els.ghWorkflow.value = initialCfg.workflow;
+    if (initialCfg.driveUrl) els.driveUrl.value = initialCfg.driveUrl;
     if (initialCfg.pat) els.ghPat.value = initialCfg.pat;
     if (!initialCfg.owner || !initialCfg.repo || !initialCfg.pat) {
       els.settingsDetails.open = true;
@@ -247,6 +266,18 @@
     function setStatus(msg, cls = "") {
       els.status.className = "status" + (cls ? " " + cls : "");
       els.status.textContent = msg;
+    }
+
+    function renderDriveButton(url) {
+      els.resultLink.innerHTML = "";
+      if (!url) return;
+      const a = document.createElement("a");
+      a.className = "open-btn";
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "Open PDF in Google Drive";
+      els.resultLink.appendChild(a);
     }
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -283,6 +314,7 @@
 
       saveConfig(cfg);
       els.createBtn.disabled = true;
+      els.resultLink.innerHTML = "";
       setStatus("Starting workflow...", "");
 
       const dispatchedAt = Date.now();
@@ -323,7 +355,8 @@
         }
 
         if (!runId) {
-          setStatus("Triggered. Open your Google Drive app to check dress_lookbook.pdf shortly.", "ok");
+          setStatus("Triggered. Check Google Drive in ~30 seconds.", "ok");
+          if (cfg.driveUrl) renderDriveButton(cfg.driveUrl);
           return;
         }
 
@@ -346,7 +379,12 @@
           }
 
           if (runData.conclusion === "success") {
-            setStatus("Done. Open your Google Drive app to view or share dress_lookbook.pdf.", "ok");
+            setStatus("PDF ready.", "ok");
+            if (cfg.driveUrl) {
+              renderDriveButton(cfg.driveUrl);
+            } else {
+              setStatus("PDF ready. Paste your Google Drive PDF or folder link in Settings to show the button.", "ok");
+            }
           } else {
             setStatus(`Workflow finished with status: ${runData.conclusion}`, "err");
           }
