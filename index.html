@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lookbook" />
+  <title>Lookbook</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --border: #2a2f3a;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 16px;
+      letter-spacing: 0.02em;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .toggle-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      min-height: 46px;
+    }
+    .toggle-box span {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+    }
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px 16px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status {
+      margin-top: 14px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    details summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .token-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .token-actions button {
+      margin-top: 0;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      background: #252a34;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Lookbook Generator</h1>
+
+    <div class="card">
+      <label for="models">Model Numbers</label>
+      <input id="models" type="text" inputmode="text" placeholder="e.g. 3216, 3394" autocomplete="off" />
+
+      <div class="row">
+        <div>
+          <label>Prices</label>
+          <div class="toggle-box">
+            <span id="priceLabel">Hidden</span>
+            <input id="showPrices" type="checkbox" />
+          </div>
+        </div>
+        <div>
+          <label for="currency">Currency</label>
+          <select id="currency">
+            <option value="EUR" selected>EUR</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="createBtn" type="button">Create PDF</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <details id="settingsDetails">
+        <summary>GitHub Settings (Saved on this iPhone)</summary>
+        <div style="margin-top: 12px;">
+          <label for="ghOwner">GitHub Owner</label>
+          <input id="ghOwner" type="text" placeholder="your-username" autocapitalize="none" />
+        </div>
+        <div style="margin-top: 10px;">
+          <label for="ghRepo">Repository Name</label>
+          <input id="ghRepo" type="text" placeholder="lookbook-generator" autocapitalize="none" />
+        </div>
+        <div style="margin-top: 10px;">
+          <label for="ghWorkflow">Workflow File</label>
+          <input id="ghWorkflow" type="text" value="build_lookbook.yml" autocapitalize="none" />
+        </div>
+        <div style="margin-top: 10px;">
+          <label for="ghPat">Fine-Grained PAT (Actions: Read &amp; write)</label>
+          <input id="ghPat" type="password" placeholder="github_pat_..." autocomplete="off" />
+        </div>
+        <div class="token-actions">
+          <button id="saveCfgBtn" type="button">Save Settings</button>
+          <button id="clearPatBtn" type="button">Clear PAT</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "lookbook_cfg_v1";
+    const els = {
+      models: document.getElementById("models"),
+      showPrices: document.getElementById("showPrices"),
+      priceLabel: document.getElementById("priceLabel"),
+      currency: document.getElementById("currency"),
+      createBtn: document.getElementById("createBtn"),
+      status: document.getElementById("status"),
+      ghOwner: document.getElementById("ghOwner"),
+      ghRepo: document.getElementById("ghRepo"),
+      ghWorkflow: document.getElementById("ghWorkflow"),
+      ghPat: document.getElementById("ghPat"),
+      saveCfgBtn: document.getElementById("saveCfgBtn"),
+      clearPatBtn: document.getElementById("clearPatBtn"),
+      settingsDetails: document.getElementById("settingsDetails")
+    };
+
+    function loadConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    }
+
+    function currentConfig() {
+      return {
+        owner: els.ghOwner.value.trim(),
+        repo: els.ghRepo.value.trim(),
+        workflow: els.ghWorkflow.value.trim() || "build_lookbook.yml",
+        pat: els.ghPat.value.trim()
+      };
+    }
+
+    const initialCfg = loadConfig();
+    if (initialCfg.owner) els.ghOwner.value = initialCfg.owner;
+    if (initialCfg.repo) els.ghRepo.value = initialCfg.repo;
+    if (initialCfg.workflow) els.ghWorkflow.value = initialCfg.workflow;
+    if (initialCfg.pat) els.ghPat.value = initialCfg.pat;
+    if (!initialCfg.owner || !initialCfg.repo || !initialCfg.pat) {
+      els.settingsDetails.open = true;
+    }
+
+    els.showPrices.addEventListener("change", () => {
+      els.priceLabel.textContent = els.showPrices.checked ? "Shown" : "Hidden";
+    });
+
+    els.saveCfgBtn.addEventListener("click", () => {
+      saveConfig(currentConfig());
+      setStatus("Settings saved locally on this device.", "ok");
+    });
+
+    els.clearPatBtn.addEventListener("click", () => {
+      const cfg = loadConfig();
+      delete cfg.pat;
+      saveConfig(cfg);
+      els.ghPat.value = "";
+      setStatus("Saved token cleared.", "");
+    });
+
+    function setStatus(msg, cls = "") {
+      els.status.className = "status" + (cls ? " " + cls : "");
+      els.status.textContent = msg;
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function findLatestRunId(owner, repo, workflow, pat, startedAfterMs) {
+      const listUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/runs?event=workflow_dispatch&per_page=5`;
+      const resp = await fetch(listUrl, {
+        headers: {
+          "Authorization": `Bearer ${pat}`,
+          "Accept": "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28"
+        }
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      const runs = data.workflow_runs || [];
+      const match = runs.find((r) => Date.parse(r.created_at) >= startedAfterMs - 10000) || runs[0];
+      return match ? match.id : null;
+    }
+
+    els.createBtn.addEventListener("click", async () => {
+      const cfg = currentConfig();
+      const modelsVal = els.models.value.trim();
+
+      if (!cfg.owner || !cfg.repo || !cfg.pat) {
+        els.settingsDetails.open = true;
+        setStatus("Enter GitHub Owner, Repo, and PAT first.", "err");
+        return;
+      }
+      if (!modelsVal) {
+        setStatus("Enter at least one model number.", "err");
+        return;
+      }
+
+      saveConfig(cfg);
+      els.createBtn.disabled = true;
+      setStatus("Starting workflow...", "");
+
+      const dispatchedAt = Date.now();
+
+      try {
+        const dispatchUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/workflows/${encodeURIComponent(cfg.workflow)}/dispatches`;
+        const dispatchResp = await fetch(dispatchUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${cfg.pat}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28"
+          },
+          body: JSON.stringify({
+            ref: "main",
+            return_run_details: true,
+            inputs: {
+              models: modelsVal,
+              show_prices: els.showPrices.checked,
+              currency: els.currency.value
+            }
+          })
+        });
+
+        if (!dispatchResp.ok) {
+          const errText = await dispatchResp.text();
+          throw new Error(`Dispatch failed (${dispatchResp.status}): ${errText}`);
+        }
+
+        const dispatchJson = await dispatchResp.json().catch(() => ({}));
+        let runId = dispatchJson.workflow_run_id;
+
+        if (!runId) {
+          setStatus("Triggered. Locating workflow run...", "");
+          await sleep(2000);
+          runId = await findLatestRunId(cfg.owner, cfg.repo, cfg.workflow, cfg.pat, dispatchedAt);
+        }
+
+        if (!runId) {
+          setStatus("Triggered. Open your Google Drive app to check dress_lookbook.pdf shortly.", "ok");
+          return;
+        }
+
+        const runUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/runs/${runId}`;
+        for (let attempt = 0; attempt < 60; attempt++) {
+          await sleep(3000);
+          const runResp = await fetch(runUrl, {
+            headers: {
+              "Authorization": `Bearer ${cfg.pat}`,
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28"
+            }
+          });
+          if (!runResp.ok) throw new Error(`Status check failed (${runResp.status})`);
+          const runData = await runResp.json();
+
+          if (runData.status !== "completed") {
+            setStatus(`Building PDF (${runData.status})...`, "");
+            continue;
+          }
+
+          if (runData.conclusion === "success") {
+            setStatus("Done. Open your Google Drive app to view or share dress_lookbook.pdf.", "ok");
+          } else {
+            setStatus(`Workflow finished with status: ${runData.conclusion}`, "err");
+          }
+          break;
+        }
+      } catch (err) {
+        setStatus(err.message || "Unexpected error", "err");
+      } finally {
+        els.createBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
